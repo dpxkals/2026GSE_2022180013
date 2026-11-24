@@ -10,6 +10,9 @@
 using WorldInt = std::int64_t;
 using ChunkKey = std::pair<WorldInt, WorldInt>;
 constexpr int ChunkSize = 16;
+constexpr int ChunkGenerationVersion = 15;
+constexpr int BuildingAppearanceCount = 8;
+constexpr int BuildingRoofStride = BuildingAppearanceCount * 4;
 
 enum class Ground
 {
@@ -39,7 +42,7 @@ struct Tile
 {
     Ground ground = Ground::Grass;
     Prop prop = Prop::None;
-    // Building appearance + 7 * quarter-turn + 28 * roof palette (v14).
+    // Buildings pack appearance, quarter-turn and roof palette in this order.
     int variation = 0;
     bool lit = false;
 };
@@ -47,7 +50,7 @@ struct Tile
 struct Chunk
 {
     std::array<Tile, ChunkSize * ChunkSize> tiles;
-    int generationVersion = 14;
+    int generationVersion = ChunkGenerationVersion;
 };
 
 class World

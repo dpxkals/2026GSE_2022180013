@@ -830,9 +830,9 @@ struct AssetRuntime::Implementation
             return {};
         }
         const auto& binding = config.at("props").at(PropName(prop));
-        int orientation = (variation / 7) % 4;
-        int roofVariation = variation / 28;
-        variation %= 7;
+        int orientation = (variation / BuildingAppearanceCount) % 4;
+        int roofVariation = variation / BuildingRoofStride;
+        variation %= BuildingAppearanceCount;
         std::string id = binding.value("model", std::string{});
         if (binding.contains("variants"))
         {

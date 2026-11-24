@@ -1857,7 +1857,7 @@ int main(int argc, char** argv)
         std::filesystem::path(executable).parent_path() / L"Logs",
         "seed=" + std::to_string(world->Seed()) +
             (naturalWorld ? ";mode=Level01_natural_v2" : ";mode=Level01_v1") +
-            ";terrain=v14;art=rig2;props=settlement6;rpg=1;villages=7;citizens=210;window=glfw-3.5.1;swap_interval=" +
+            ";terrain=v15;art=rig2;props=settlement7;rpg=1;villages=7;citizens=210;window=glfw-3.5.1;swap_interval=" +
             std::to_string(swapInterval) + ";frame_limit_ms=" + std::to_string(frameLimitMs));
     levelOne = std::make_unique<LevelOne>(savePath, world->Seed());
     society = std::make_unique<WorldSimulation>(savePath, world->Seed());

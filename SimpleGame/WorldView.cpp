@@ -50,8 +50,8 @@ void WorldView::Structure(
     SceneRenderer& renderer, Point2 origin, float zoom, Prop prop, int variation)
 {
     // Large landmarks use the enlarged collision footprint in World::PropHalfExtent.
-    int roofVariation = variation / 28;
-    variation %= 7;
+    int roofVariation = variation / BuildingRoofStride;
+    variation %= BuildingAppearanceCount;
     const bool building = prop == Prop::Cottage || prop == Prop::Chapel || prop == Prop::Watchtower;
     zoom *= prop >= Prop::WallX ? 1.0f : building ? 2.2f : 1.3f;
     auto p = [=](float x, float y)

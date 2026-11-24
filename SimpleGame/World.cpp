@@ -261,7 +261,8 @@ Chunk World::Generate(ChunkKey key) const
                                                              : (landmark.home + town) % 4;
                         }
                         int roof = int((hash >> 16) % 7);
-                        tile.variation = style + landmark.orientation * 7 + roof * 28;
+                        tile.variation = style + landmark.orientation * BuildingAppearanceCount +
+                                         roof * BuildingRoofStride;
                     }
                 }
                 Prop wall = VillageWall(town, int(localX), int(localY));
@@ -342,11 +343,16 @@ bool World::Read(ChunkKey key, Chunk& chunk)
         std::uint64_t seed = 0;
         WorldInt x = 0, y = 0;
         if (!(in >> magic >> version >> seed >> x >> y) || magic != "GSE_CHUNK" ||
-            (version < 2 || version > 14) || seed != seed_ || x != key.first || y != key.second)
+            (version < 2 || version > ChunkGenerationVersion) || seed != seed_ || x != key.first ||
+            y != key.second)
         {
             throw std::runtime_error("Invalid chunk header; original file preserved");
         }
         chunk.generationVersion = version;
+        int maxVariation = version >= 15   ? BuildingRoofStride * 7 - 1
+                           : version >= 14 ? 195
+                           : version >= 11 ? 27
+                                           : 6;
         for (Tile& tile : chunk.tiles)
         {
             int ground, prop, variation, lit;
@@ -355,21 +361,17 @@ bool World::Read(ChunkKey key, Chunk& chunk)
                 prop > (version >= 7   ? int(Prop::WallTower)
                         : version >= 4 ? int(Prop::Graves)
                                        : int(Prop::Beacon)) ||
-                variation < 0 ||
-                variation > (version >= 14   ? 195
-                             : version >= 11 ? 27
-                                             : 6) ||
-                lit < 0 || lit > 1)
+                variation < 0 || variation > maxVariation || lit < 0 || lit > 1)
             {
                 throw std::runtime_error("Invalid chunk data; original file preserved");
             }
             tile = {static_cast<Ground>(ground), static_cast<Prop>(prop), variation, lit != 0};
         }
         in.close();
-        if (version < 14)
+        if (version < ChunkGenerationVersion)
         {
             // Keep old chunks recoverable; seed and gameplay saves are not reset.
-            auto backupDirectory = directory_ / L"Backups" / L"before_settlements_v14";
+            auto backupDirectory = directory_ / L"Backups" / L"before_settlements_v15";
             std::filesystem::create_directories(backupDirectory);
             std::filesystem::copy_file(Path(key),
                                        backupDirectory / Path(key).filename(),
@@ -467,8 +469,9 @@ bool World::Read(ChunkKey key, Chunk& chunk)
                                      });
             };
             std::ofstream audit(backupDirectory / L"migration.log", std::ios::app);
-            audit << key.first << ':' << key.second << " version=" << version
-                  << "->14 trees=" << trees(chunk) << "->" << trees(updated) << '\n';
+            audit << key.first << ':' << key.second << " version=" << version << "->"
+                  << ChunkGenerationVersion << " trees=" << trees(chunk) << "->" << trees(updated)
+                  << '\n';
             audit.close();
             if (!audit)
             {
@@ -476,7 +479,7 @@ bool World::Read(ChunkKey key, Chunk& chunk)
             }
             chunk = std::move(updated);
             std::cout << "[WorldMigration] " << key.first << ":" << key.second << " v" << version
-                      << " -> v14; original backed up\n";
+                      << " -> v" << ChunkGenerationVersion << "; original backed up\n";
         }
         ++loaded_;
         return true;

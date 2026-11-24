@@ -273,6 +273,71 @@ const std::vector<VillageBuilding>& VillageBuildings(int town, std::uint64_t see
                 throw std::runtime_error("Village plan cannot fit all homes");
             }
 
+            // Retain the original house plots. Move facilities to the closest free plot
+            // to their target, without narrowing roads or blocking an existing doorway.
+            auto placeFacility = [&](VillageBuilding& facility, int targetX, int targetY)
+            {
+                int bestDistance = std::abs(facility.x - targetX) + std::abs(facility.y - targetY);
+                for (const auto& candidate : candidates)
+                {
+                    int distance =
+                        std::abs(candidate.x - targetX) + std::abs(candidate.y - targetY);
+                    if (distance >= bestDistance)
+                    {
+                        continue;
+                    }
+                    bool clear =
+                        std::none_of(plan.begin(),
+                                     plan.end(),
+                                     [&](const VillageBuilding& other)
+                                     {
+                                         return &other != &facility &&
+                                                std::hypot(double(candidate.x - other.x),
+                                                           double(candidate.y - other.y)) < 5;
+                                     });
+                    if (clear)
+                    {
+                        facility.x = candidate.x;
+                        facility.y = candidate.y;
+                        facility.orientation = std::abs(candidate.x) < std::abs(candidate.y)
+                                                   ? (candidate.x > 0 ? 3 : 1)
+                                                   : (candidate.y > 0 ? 0 : 2);
+                        bestDistance = distance;
+                    }
+                }
+            };
+
+            auto& workshop = plan[needed - 5];
+            auto& stall = plan[needed - 4];
+            if (site.kind == VillageKind::Market)
+            {
+                workshop.appearance = 6; // Coaching inn
+                placeFacility(workshop, -7, 4);
+                placeFacility(stall, 7, -4);
+            }
+            else if (site.kind == VillageKind::Mining)
+            {
+                placeFacility(workshop, -site.halfWidth + 5, 4);
+            }
+            if (site.kind == VillageKind::Riverside)
+            {
+                std::array<int, VillageHomeCount> shoreHomes{};
+                for (int i = 0; i < VillageHomeCount; ++i)
+                {
+                    shoreHomes[i] = i;
+                }
+                std::stable_sort(shoreHomes.begin(),
+                                 shoreHomes.end(),
+                                 [&](int a, int b)
+                                 {
+                                     return plan[a].y > plan[b].y;
+                                 });
+                for (int i = 0; i < 5; ++i)
+                {
+                    plan[shoreHomes[i]].appearance = 7; // Stilt house
+                }
+            }
+
             // Multi-source flood from the main streets routes alleys around building footprints.
             auto& paths = streets[village];
             paths.clear();

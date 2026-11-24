@@ -26,7 +26,7 @@
     "Tree": {"variants": ["NAT_V3_Tree_SplitOak", "NAT_V3_Tree_WindPine", "NAT_V3_Tree_PollardAlder", "NAT_V3_Tree_BirchGrove"], "fit_footprint": true},
     "Rock": {"variants": ["NAT_V3_Rock_Basalt", "NAT_V3_Rock_MossCluster", "NAT_V3_Rock_CreekPebbles"], "fit_footprint": true},
     "Ruin": {"model": "ENV_Module_03_Ruin", "fit_footprint": true},
-    "Cottage": {"variants": ["BLD_V3_Longhouse_Hipped", "BLD_V3_Croft_Thatched", "BLD_V3_Jetty_Townhouse", "BLD_V3_Farmstead_LWing", "BLD_V3_Forge_LeanTo", "BLD_Market_00_Stall", "BLD_V3_Inn_Coaching"], "fit_footprint": true, "roof_palette": true},
+    "Cottage": {"variants": ["BLD_V3_Longhouse_Hipped", "BLD_V3_Croft_Thatched", "BLD_V3_Jetty_Townhouse", "BLD_V3_Farmstead_LWing", "BLD_V3_Forge_LeanTo", "BLD_Market_00_Stall", "BLD_V3_Inn_Coaching", "BLD_V3_River_StiltHouse"], "fit_footprint": true, "roof_palette": true},
     "Chapel": {"model": "BLD_V3_Chapel_Apse", "fit_footprint": true, "roof_palette": true},
     "Watchtower": {"model": "BLD_V3_Tower_Round", "fit_footprint": true, "roof_palette": true},
     "Well": {"model": "PRP_00_Well", "fit_footprint": true},
