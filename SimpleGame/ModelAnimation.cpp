@@ -225,6 +225,13 @@ namespace Models
             normal = TransformNormal(pose.world[primitive.node], vertex.normal);
             return;
         }
+        if (vertex.rigidJoint >= 0)
+        {
+            const auto& joint = pose.joints[primitive.skin][vertex.rigidJoint];
+            position = TransformPoint(joint, vertex.position);
+            normal = TransformNormal(joint, vertex.normal);
+            return;
+        }
         Matrix blended{};
         for (size_t i = 0; i < vertex.weights.size(); ++i)
         {

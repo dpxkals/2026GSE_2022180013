@@ -218,8 +218,8 @@ void SceneRenderer::Triangle(Point2 a, Point2 b, Point2 c, Color color)
 {
     if (recordingKey_.empty())
     {
-        const std::string key = "primitive:tri";
-        if (BeginMesh(key, {0, 0}, 1.0f))
+        static const std::string key = "primitive:tri";
+        if (pendingMesh_ != key && BeginMesh(key, {0, 0}, 1.0f))
         {
             Triangle({0, 0}, {1, 0}, {0, 1}, {1, 1, 1, 1});
             EndMesh();

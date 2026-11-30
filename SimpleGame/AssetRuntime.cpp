@@ -196,10 +196,28 @@ struct AssetRuntime::Implementation
     std::string revision;
     std::map<std::string, std::filesystem::path> files;
     std::map<std::string, std::shared_ptr<const Models::Asset>> models;
+
+    struct PropMeshInfo
+    {
+        std::string key;
+        bool animated;
+    };
+
+    std::map<std::pair<Prop, int>, PropMeshInfo> propMeshes;
     std::map<std::filesystem::path, std::shared_ptr<const Models::Asset>> decodedFiles;
     std::map<std::string, Recipe> recipes;
     std::map<std::uint64_t, std::string> bindings;
     std::map<std::string, Instance> animations;
+    struct CachedPose
+    {
+        std::vector<Models::DrawFace> faces;
+        std::string signature;
+        double lastSeen = 0;
+        double sample = -1;
+        float yaw = 0;
+        int activity = -1;
+    };
+    std::map<std::string, CachedPose> poseMeshes;
     std::map<std::string, std::shared_ptr<const Models::SkeletonBinding>> skeletonBindings;
     std::set<std::string> rigParts;
     std::string rigAnimation;
@@ -938,6 +956,32 @@ struct AssetRuntime::Implementation
         if (animated)
         {
             FrameProfiler::Scope poseTimer(FrameProfiler::AssetPoseMs);
+            CachedPose* cached = nullptr;
+            if (instance != "player")
+            {
+                cached = &poseMeshes[instance];
+                const bool moving = pose.moving > .15f;
+                const bool attacking = pose.attack > .1f;
+                const bool hurt = pose.hurt > .15f;
+                const int activity = int(moving) + 2 * int(attacking) + 4 * int(hurt);
+                const double hz = (moving || attacking || hurt) ? 24.0 : 12.0;
+                // Offset sample boundaries so a crowd does not skin on the same frame.
+                const double offset = double(std::hash<std::string>{}(instance) % 1024) / 1024;
+                const double sample = std::floor(now * hz + offset);
+                cached->lastSeen = now;
+                if (!cached->faces.empty() && cached->sample == sample &&
+                    cached->signature == signature && cached->activity == activity &&
+                    std::abs(cached->yaw - yaw) < .09f)
+                {
+                    Models::Drawing::SubmitFaces(cached->faces, renderer, at, zoom, tint);
+                    return true;
+                }
+                cached->sample = sample;
+                cached->signature = signature;
+                cached->activity = activity;
+                cached->yaw = yaw;
+                cached->faces.clear();
+            }
             const Models::Pose* sharedPose =
                 source ? &Animate(*source, instance + ":npc-rig", pose, attackAction) : nullptr;
             for (size_t i = 0; i < drawParts.size(); ++i)
@@ -957,6 +1001,10 @@ struct AssetRuntime::Implementation
             }
             drawing.Build(drawParts, colors, yaw, scale, thickness);
             drawing.Submit(renderer, at, zoom, tint);
+            if (cached)
+            {
+                drawing.SwapFaces(cached->faces);
+            }
         }
         else
         {
@@ -1028,6 +1076,7 @@ void AssetRuntime::Update(double simulationTime, const std::vector<Citizen>& cit
     if (simulationTime < data_->now)
     {
         data_->animations.clear();
+        data_->poseMeshes.clear();
         data_->nextBindingUpdate = 0;
     }
     data_->now = simulationTime;
@@ -1035,6 +1084,17 @@ void AssetRuntime::Update(double simulationTime, const std::vector<Citizen>& cit
     {
         data_->nextBindingUpdate = simulationTime + 5;
         data_->Bind(citizens);
+        for (auto it = data_->poseMeshes.begin(); it != data_->poseMeshes.end();)
+        {
+            if (simulationTime - it->second.lastSeen > 5)
+            {
+                it = data_->poseMeshes.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
         for (auto it = data_->animations.begin(); it != data_->animations.end();)
         {
             if (simulationTime - it->second.lastSeen > 15)
@@ -1067,6 +1127,12 @@ std::string AssetRuntime::PropMesh(SceneRenderer& renderer, Prop prop, int varia
     }
     try
     {
+        auto slot = std::make_pair(prop, variation);
+        auto cached = data_->propMeshes.find(slot);
+        if (cached != data_->propMeshes.end() && renderer.HasMesh(cached->second.key))
+        {
+            return cached->second.key;
+        }
         std::shared_ptr<const Models::Asset> model;
         float scale = 1, yaw = 0;
         Models::MaterialOverrides colors;
@@ -1084,6 +1150,7 @@ std::string AssetRuntime::PropMesh(SceneRenderer& renderer, Prop prop, int varia
             data_->drawing.Submit(renderer);
             renderer.EndMesh();
         }
+        data_->propMeshes[slot] = {key, !model->clips.empty()};
         return key;
     }
     catch (const std::exception& error)
@@ -1107,6 +1174,11 @@ bool AssetRuntime::DrawAnimatedProp(SceneRenderer& renderer,
     }
     try
     {
+        auto cached = data_->propMeshes.find({prop, variation});
+        if (cached != data_->propMeshes.end() && !cached->second.animated)
+        {
+            return false;
+        }
         std::shared_ptr<const Models::Asset> model;
         float scale = 1, yaw = 0;
         Models::MaterialOverrides colors;

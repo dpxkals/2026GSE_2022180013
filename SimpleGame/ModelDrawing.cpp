@@ -15,20 +15,11 @@ namespace Models
         }
 
         Color FaceColor(const Material& material,
-                        const MaterialOverrides& overrides,
+                        const Vec4& base,
                         const Vec4& vertexColor,
                         Vec3 normal)
         {
-            Vec4 base = material.baseColor;
-            auto found = overrides.find(material.name);
-            if (found != overrides.end())
-            {
-                for (int i = 0; i < 3; ++i)
-                {
-                    base[i] = found->second[i];
-                }
-            }
-            auto light = Normalize({-.45f, .85f, .35f});
+            static const auto light = Normalize({-.45f, .85f, .35f});
             float shade = material.unlit ? 1.0f
                                          : .42f + .58f * (std::max)(0.0f,
                                                                     normal[0] * light[0] +
@@ -61,8 +52,8 @@ namespace Models
                         float thickness)
     {
         faces_.clear();
-        Matrix rotation =
-            Compose({0, 0, 0}, {0, std::sin(yaw * .5f), 0, std::cos(yaw * .5f)}, {1, 1, 1});
+        const float c = std::cos(yaw), s = std::sin(yaw);
+        const float invThickness = 1.0f / thickness;
         for (const auto& part : parts)
         {
             const auto& asset = *part.asset;
@@ -94,12 +85,20 @@ namespace Models
                     position[0] *= thickness;
                     position[2] *= thickness;
                     // Inverse transpose of the nonuniform scale preserves surface lighting.
-                    normal[0] /= thickness;
-                    normal[2] /= thickness;
-                    positions_[v] = TransformPoint(rotation, position);
-                    normals_[v] = TransformNormal(rotation, normal);
+                    positions_[v] = {c * position[0] + s * position[2],
+                                     position[1],
+                                     c * position[2] - s * position[0]};
+                    normals_[v] = Normalize({(c * normal[0] + s * normal[2]) * invThickness,
+                                             normal[1],
+                                             (c * normal[2] - s * normal[0]) * invThickness});
                 }
                 const auto& material = asset.materials[primitive.material];
+                Vec4 base = material.baseColor;
+                auto overrideColor = colors.find(material.name);
+                if (overrideColor != colors.end())
+                {
+                    std::copy_n(overrideColor->second.begin(), 3, base.begin());
+                }
                 for (size_t i = 0; i < primitive.indices.size(); i += 3)
                 {
                     DrawFace face;
@@ -134,7 +133,7 @@ namespace Models
                                   u[2] * v[0] - u[0] * v[2],
                                   u[0] * v[1] - u[1] * v[0]};
                     }
-                    face.color = FaceColor(material, colors, vertexColor, Normalize(normal));
+                    face.color = FaceColor(material, base, vertexColor, Normalize(normal));
                     if (face.color.a > 0)
                     {
                         face.order = faces_.size();
@@ -153,7 +152,13 @@ namespace Models
 
     void Drawing::Submit(SceneRenderer& renderer, Point2 origin, float zoom, Color tint)
     {
-        for (const auto& face : faces_)
+        SubmitFaces(faces_, renderer, origin, zoom, tint);
+    }
+
+    void Drawing::SubmitFaces(const std::vector<DrawFace>& faces, SceneRenderer& renderer,
+                              Point2 origin, float zoom, Color tint)
+    {
+        for (const auto& face : faces)
         {
             Point2 points[3];
             for (int i = 0; i < 3; ++i)

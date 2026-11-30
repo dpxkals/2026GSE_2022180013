@@ -39,6 +39,7 @@ namespace Models
         Vec4 color{1, 1, 1, 1};
         std::array<std::uint16_t, 8> joints{};
         std::array<float, 8> weights{};
+        int rigidJoint = -1;
     };
 
     struct Primitive

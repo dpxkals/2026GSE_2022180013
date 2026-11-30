@@ -64,6 +64,11 @@ class SceneRenderer
         return meshes_.size();
     }
 
+    bool HasMesh(const std::string& key) const
+    {
+        return meshes_.find(key) != meshes_.end();
+    }
+
     void Triangle(Point2 a, Point2 b, Point2 c, Color color);
     void Quad(Point2 a, Point2 b, Point2 c, Point2 d, Color color);
     void Rect(float x, float y, float width, float height, Color color);

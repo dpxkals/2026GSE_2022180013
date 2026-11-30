@@ -77,12 +77,8 @@ bool NpcSystem::CanWalk(double x, double y, const World& world) const
     }
     for (const Npc& npc : residents_)
     {
-        if (!IsPresent(npc, world))
-        {
-            continue;
-        }
         double dx = npc.x - x, dy = npc.y - y;
-        if (dx * dx + dy * dy < 0.42 * 0.42)
+        if (dx * dx + dy * dy < 0.42 * 0.42 && IsPresent(npc, world))
         {
             return false;
         }

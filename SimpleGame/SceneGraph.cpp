@@ -221,12 +221,13 @@ void SceneGraph::Destroy(Actor::Id id)
 
 void SceneGraph::Retain(const std::string& prefix, const std::set<std::string>& keys)
 {
-    for (const auto& entry : actors_)
+    for (auto it = keys_.lower_bound(prefix);
+         it != keys_.end() && it->first.compare(0, prefix.size(), prefix) == 0;
+         ++it)
     {
-        if (entry.second->Key().compare(0, prefix.size(), prefix) == 0 &&
-            !keys.count(entry.second->Key()))
+        if (!keys.count(it->first))
         {
-            Remove(entry.first, false);
+            Remove(it->second, false);
         }
     }
     if (!traversing_)
@@ -237,32 +238,26 @@ void SceneGraph::Retain(const std::string& prefix, const std::set<std::string>& 
 
 void SceneGraph::Update(UpdatePhase phase, double dt)
 {
-    std::vector<Actor::Id> order;
+    std::vector<std::pair<size_t, Actor::Id>> order;
     for (const auto& entry : actors_)
     {
-        if (entry.second->phase == phase)
+        if (entry.second->phase != phase)
         {
-            order.push_back(entry.first);
+            continue;
         }
+        size_t depth = 0;
+        for (const Actor* actor = entry.second.get(); actor && actor->Parent();
+             actor = Find(actor->Parent()))
+        {
+            ++depth;
+        }
+        order.emplace_back(depth, entry.first);
     }
-    auto depth = [this](Actor::Id id)
-    {
-        size_t result = 0;
-        for (auto actor = Find(id); actor && actor->Parent(); actor = Find(actor->Parent()))
-        {
-            ++result;
-        }
-        return result;
-    };
-    std::stable_sort(order.begin(),
-                     order.end(),
-                     [&depth](auto a, auto b)
-                     {
-                         return depth(a) < depth(b);
-                     });
+    std::sort(order.begin(), order.end());
     traversing_ = true;
-    for (auto id : order)
+    for (const auto& item : order)
     {
+        auto id = item.second;
         auto actor = Find(id);
         if (actor && IsActive(id))
         {
@@ -290,33 +285,40 @@ void SceneGraph::SetRenderer(const std::string& type, Renderer renderer)
 
 void SceneGraph::Render(RenderLayer layer, const std::function<bool(const Actor&)>& filter)
 {
-    std::vector<Actor::Id> order;
+    struct SortEntry
+    {
+        double depth, x;
+        Actor::Id id;
+    };
+
+    std::vector<SortEntry> order;
     for (const auto& entry : actors_)
     {
         if (entry.second->layer == layer && IsVisible(entry.first) &&
             renderers_.count(entry.second->Type()) && (!filter || filter(*entry.second)))
         {
-            order.push_back(entry.first);
+            auto p = entry.second->Position();
+            order.push_back({p.x + p.y, p.x, entry.first});
         }
     }
     std::sort(order.begin(),
               order.end(),
-              [this](Actor::Id left, Actor::Id right)
+              [](const SortEntry& left, const SortEntry& right)
               {
-                  auto a = Find(left)->Position(), b = Find(right)->Position();
-                  if (a.x + a.y != b.x + b.y)
+                  if (left.depth != right.depth)
                   {
-                      return a.x + a.y < b.x + b.y;
+                      return left.depth < right.depth;
                   }
-                  if (a.x != b.x)
+                  if (left.x != right.x)
                   {
-                      return a.x < b.x;
+                      return left.x < right.x;
                   }
-                  return left < right;
+                  return left.id < right.id;
               });
     traversing_ = true;
-    for (auto id : order)
+    for (const auto& item : order)
     {
+        auto id = item.id;
         if (auto actor = Find(id))
         {
             auto renderer = renderers_.find(actor->Type());
@@ -332,10 +334,5 @@ void SceneGraph::Render(RenderLayer layer, const std::function<bool(const Actor&
 
 size_t SceneGraph::Size() const
 {
-    return std::count_if(actors_.begin(),
-                         actors_.end(),
-                         [this](const auto& entry)
-                         {
-                             return !pendingRemoval_.count(entry.first);
-                         });
+    return actors_.size() - pendingRemoval_.size();
 }

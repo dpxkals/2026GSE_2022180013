@@ -7,6 +7,7 @@ TerrainActor::TerrainActor(ChunkKey chunk)
       source_(chunk)
 {
     layer = RenderLayer::Ground;
+    phase = UpdatePhase::Static;
 }
 
 ChunkKey TerrainActor::Source() const
@@ -18,6 +19,7 @@ PropActor::PropActor(WorldInt tileX, WorldInt tileY)
     : Actor("prop/" + std::to_string(tileX) + "/" + std::to_string(tileY), "prop"),
       source_(tileX, tileY)
 {
+    phase = UpdatePhase::Static;
 }
 
 ChunkKey PropActor::Source() const

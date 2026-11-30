@@ -36,6 +36,12 @@ namespace Models
                     Point2 origin = {0, 0},
                     float zoom = 1,
                     Color tint = {1, 1, 1, 1});
+        void SwapFaces(std::vector<DrawFace>& faces)
+        {
+            faces_.swap(faces);
+        }
+        static void SubmitFaces(const std::vector<DrawFace>& faces, SceneRenderer& renderer,
+                                Point2 origin, float zoom, Color tint);
 
       private:
         std::vector<DrawFace> faces_;

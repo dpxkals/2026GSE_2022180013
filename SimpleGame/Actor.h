@@ -30,6 +30,7 @@ enum class RenderLayer
 
 enum class UpdatePhase
 {
+    Static,
     Passive,
     Effects,
     Player,

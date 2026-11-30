@@ -49,7 +49,7 @@ namespace
     bool drawable = true;
     double updateMs = 0, eventPollMs = 0, eventWaitMs = 0;
     int swapInterval = 0;
-    int frameLimitMs = 16;
+    int frameLimitMs = 0;
     SceneRenderer renderer;
     std::unique_ptr<World> world;
     std::unique_ptr<NpcSystem> npcs;
@@ -557,8 +557,13 @@ namespace
         return nullptr;
     }
 
-    std::string TerrainMeshKey(ChunkKey key, const Chunk& chunk)
+    const std::string& TerrainMeshKey(ChunkKey key, const Chunk& chunk)
     {
+        // Streamed geometry is immutable. Lighting a beacon only changes its overlay.
+        if (!chunk.terrainMeshKey.empty())
+        {
+            return chunk.terrainMeshKey;
+        }
         // Include actual geometry inputs: editing/regenerating a chunk invalidates its cache.
         std::uint64_t signature = 14695981039346656037ull;
         for (const auto& tile : chunk.tiles)
@@ -568,8 +573,10 @@ namespace
                 signature = (signature ^ std::uint64_t(value)) * 1099511628211ull;
             }
         }
-        return "terrain:" + std::to_string(key.first) + ":" + std::to_string(key.second) + ":" +
-               std::to_string(chunk.generationVersion) + ":" + std::to_string(signature);
+        chunk.terrainMeshKey =
+            "terrain:" + std::to_string(key.first) + ":" + std::to_string(key.second) + ":" +
+            std::to_string(chunk.generationVersion) + ":" + std::to_string(signature);
+        return chunk.terrainMeshKey;
     }
 
     void ConfigureActorRenderers()
@@ -636,7 +643,15 @@ namespace
                 WorldInt bx = key.first * ChunkSize, by = key.second * ChunkSize;
                 auto position = actor.Position();
                 Point2 origin = Project(position.x, position.y);
-                std::string meshKey = TerrainMeshKey(key, found->second);
+                // Bounds of the projected tile diamond, including water ripples and outlines.
+                const float extent = ChunkSize * 36.0f * zoom;
+                const float margin = 2.0f + 16.0f * zoom;
+                if (origin.x + extent + margin < 0 || origin.x - extent - margin > width ||
+                    origin.y + extent + margin < 0 || origin.y - margin > height)
+                {
+                    return;
+                }
+                const auto& meshKey = TerrainMeshKey(key, found->second);
                 if (renderer.BeginMesh(meshKey, Project(double(bx), double(by)), zoom))
                 {
                     for (int y = 0; y < ChunkSize; ++y)
@@ -899,16 +914,16 @@ namespace
             });
     }
 
-    void SynchronizeScene()
+    void SynchronizeTerrain(SceneGraph& scene)
     {
-        levelOne->SynchronizeActors();
-        if (society)
-        {
-            society->SynchronizeActors(levelOne->Scene(), *world);
-        }
-        auto& scene = levelOne->Scene();
         Actor& root = scene.Ensure("world", "group");
-        std::set<std::string> terrainKeys, propKeys, meshKeys, npcKeys;
+        static Actor::Id lastRoot = 0;
+        static std::uint64_t lastRevision = 0;
+        if (lastRoot == root.GetId() && lastRevision == world->StreamRevision())
+        {
+            return;
+        }
+        std::set<std::string> terrainKeys, propKeys, meshKeys;
         for (const auto& entry : world->Chunks())
         {
             auto key = entry.first;
@@ -945,6 +960,7 @@ namespace
                             auto& glow =
                                 scene.Ensure(propKey + "/glow", "beacon-glow", prop.GetId());
                             glow.layer = RenderLayer::GroundOverlay;
+                            glow.phase = UpdatePhase::Static;
                             scene.SetPosition(glow.GetId(), prop.Position());
                         }
                     }
@@ -958,6 +974,20 @@ namespace
         scene.Retain("terrain/", terrainKeys);
         scene.Retain("prop/", propKeys);
         renderer.RetainTerrainMeshes(meshKeys);
+        lastRoot = root.GetId();
+        lastRevision = world->StreamRevision();
+    }
+
+    void SynchronizeScene()
+    {
+        levelOne->SynchronizeActors();
+        auto& scene = levelOne->Scene();
+        if (society)
+        {
+            society->SynchronizeActors(scene, *world);
+        }
+        SynchronizeTerrain(scene);
+        std::set<std::string> npcKeys;
         auto& residents = scene.Ensure("residents", "group");
         for (const auto& npc : npcs->Residents())
         {
@@ -1765,9 +1795,16 @@ int main(int argc, char** argv)
     {
         vsync = vsync || std::string(argv[i]) == "--vsync";
         uncapped = uncapped || std::string(argv[i]) == "--uncapped";
+        if (std::string(argv[i]) == "--limit-16ms")
+        {
+            frameLimitMs = 16;
+        }
     }
     swapInterval = vsync ? 1 : 0;
-    frameLimitMs = vsync || uncapped ? 0 : 16;
+    if (vsync || uncapped)
+    {
+        frameLimitMs = 0;
+    }
     GlfwWindow host;
     if (!host.Initialize(width,
                          height,
@@ -1899,7 +1936,7 @@ int main(int argc, char** argv)
         << "Tab: inventory/equipment | Q: quests\n"
         << "Village boss: first in 3 minutes, then 5 minutes after defeat (recommended level 10)\n";
     std::cout << "[Window] frame_limit_ms=" << frameLimitMs
-              << " | --vsync: display-paced | --uncapped: no software frame limit\n";
+              << " | default: uncapped | --vsync: display-paced | --limit-16ms: 16 ms cap\n";
     world->Stream(playerX, playerY, 2);
     InstallWindowCallbacks();
     lastTick = std::chrono::steady_clock::now();

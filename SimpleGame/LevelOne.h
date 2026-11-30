@@ -178,6 +178,9 @@ class LevelOne
     std::vector<SoulNpc> soulNpcs_;
     LifeRecord life_;
     std::map<Cell, RouteCell> routes_;
+    Cell routeOrigin_{};
+    std::uint64_t routeStreamRevision_ = 0;
+    std::vector<std::pair<double, double>> routeResidents_;
     std::mt19937 random_;
     std::uint64_t seed_ = 0;
     std::uint64_t nextId_ = 1;

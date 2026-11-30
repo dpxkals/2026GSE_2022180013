@@ -383,6 +383,14 @@
     <RuntimeModel Include="$(ProjectDir)..\assets\**\*.glb;$(ProjectDir)..\assets\**\*.gltf;$(ProjectDir)..\assets\**\*.bin;$(ProjectDir)..\assets\**\*.json;$(ProjectDir)..\assets\**\README.md" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Optimize CPU-heavy loops while keeping ordinary Debug stepping in gameplay code. -->
+    <ClCompile Update="ModelMath.cpp;ModelAnimation.cpp;ModelDrawing.cpp;AssetRuntime.cpp;SceneRenderer.cpp;SceneGraph.cpp;SceneBatch.cpp;WorldSimulation.cpp;World.cpp;LevelOneSpawning.cpp;LevelOneActors.cpp;NpcSystem.cpp" Condition="'$(Configuration)'=='Debug'">
+      <Optimization>MaxSpeed</Optimization>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <SupportJustMyCode>false</SupportJustMyCode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ProjectReference Include="..\ThirdParty\GLFW\glfw.vcxproj">
       <Project>{ED674B60-B7F4-49BA-98AE-09539C608065}</Project>
       <LinkLibraryDependencies>true</LinkLibraryDependencies>

@@ -7,13 +7,17 @@
 // Short/mixed runs are expanded into one shared dynamic batch, without extra draws.
 void SceneRenderer::QueueMesh(const std::string& key, const MeshInstance& instance)
 {
-    auto found = meshes_.find(key);
-    if (found == meshes_.end() || found->second.vertices.empty())
+    if (key.empty())
     {
         return;
     }
     if (pendingMesh_ != key)
     {
+        auto found = meshes_.find(key);
+        if (found == meshes_.end() || found->second.vertices.empty())
+        {
+            return;
+        }
         DrainInstances();
         pendingMesh_ = key;
     }
@@ -98,7 +102,9 @@ void SceneRenderer::DrainInstances()
     }
     auto& mesh = found->second;
     // Tiny primitive runs (e.g. each enemy's health bar) should not split the world batch.
-    const size_t minimumInstances = mesh.vertices.size() <= 6 ? 32 : 4;
+    // Large terrain and building meshes amortize a draw even when used only once.
+    const size_t minimumInstances = mesh.vertices.size() >= 1536 ? 1
+                                    : mesh.vertices.size() <= 6 ? 32 : 4;
     if (instances_.size() >= minimumInstances && instanceVbo_)
     {
         UploadMesh(mesh);

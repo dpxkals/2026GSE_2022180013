@@ -51,6 +51,7 @@ struct Chunk
 {
     std::array<Tile, ChunkSize * ChunkSize> tiles;
     int generationVersion = ChunkGenerationVersion;
+    mutable std::string terrainMeshKey;
 };
 
 class World
@@ -82,6 +83,11 @@ class World
         return generated_;
     }
 
+    std::uint64_t StreamRevision() const
+    {
+        return streamRevision_;
+    }
+
     std::uint64_t Loaded() const
     {
         return loaded_;
@@ -102,6 +108,7 @@ class World
     std::filesystem::path directory_;
     std::uint64_t seed_ = 0;
     std::map<ChunkKey, Chunk> chunks_;
+    std::uint64_t streamRevision_ = 0;
     std::string error_;
     int pending_ = 0;
     std::uint64_t generated_ = 0, loaded_ = 0;

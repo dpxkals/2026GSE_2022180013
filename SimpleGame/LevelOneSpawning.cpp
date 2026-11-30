@@ -7,14 +7,37 @@
 
 void LevelOne::RebuildRoutes(const World& world, const NpcSystem& npcs)
 {
-    routes_.clear();
     Cell origin{WorldInt(std::floor(player_.position.x)), WorldInt(std::floor(player_.position.y))};
+    const auto& residents = npcs.Residents();
+    if (!routes_.empty() && routeOrigin_ == origin &&
+        routeStreamRevision_ == world.StreamRevision() &&
+        routeResidents_.size() == residents.size() &&
+        std::equal(residents.begin(), residents.end(), routeResidents_.begin(),
+                   [](const Npc& npc, const std::pair<double, double>& position)
+                   {
+                       return npc.x == position.first && npc.y == position.second;
+                   }))
+    {
+        return;
+    }
+    routes_.clear();
     if (!world.Find(origin.first, origin.second))
     {
         return;
     }
 
     std::queue<Cell> frontier;
+    routeOrigin_ = origin;
+    routeStreamRevision_ = world.StreamRevision();
+    routeResidents_.clear();
+    for (const auto& npc : residents)
+    {
+        routeResidents_.emplace_back(npc.x, npc.y);
+    }
+    constexpr int radius = 18;
+    constexpr int diameter = radius * 2 + 1;
+    std::array<bool, diameter * diameter> visited{};
+    visited[radius * diameter + radius] = true;
     routes_.emplace(origin, RouteCell{origin, 0});
     frontier.push(origin);
     while (!frontier.empty())
@@ -25,11 +48,18 @@ void LevelOne::RebuildRoutes(const World& world, const NpcSystem& npcs)
         for (auto offset : {Cell{-1, 0}, {1, 0}, {0, -1}, {0, 1}})
         {
             Cell next{cell.first + offset.first, cell.second + offset.second};
-            if (std::abs(next.first - origin.first) > 18 ||
-                std::abs(next.second - origin.second) > 18 || routes_.find(next) != routes_.end())
+            auto x = next.first - origin.first + radius;
+            auto y = next.second - origin.second + radius;
+            if (x < 0 || x >= diameter || y < 0 || y >= diameter)
             {
                 continue;
             }
+            auto& seen = visited[size_t(y * diameter + x)];
+            if (seen)
+            {
+                continue;
+            }
+            seen = true;
             if (npcs.CanWalk(next.first + 0.5, next.second + 0.5, world))
             {
                 routes_.emplace(next, RouteCell{cell, steps + 1});

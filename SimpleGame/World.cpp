@@ -533,6 +533,7 @@ void World::Stream(double x, double y, int radius)
             return;
         }
         chunks_.emplace(missing[i], std::move(chunk));
+        ++streamRevision_;
     }
     pending_ = int(missing.size()) - budget;
     for (auto it = chunks_.begin(); it != chunks_.end();)
@@ -541,6 +542,7 @@ void World::Stream(double x, double y, int radius)
             std::abs(it->first.second - center.second) > radius + 1)
         {
             it = chunks_.erase(it);
+            ++streamRevision_;
         }
         else
         {
@@ -572,9 +574,11 @@ bool World::CanWalk(double x, double y) const
     constexpr double radius = 0.19;
     WorldInt bx = static_cast<WorldInt>(std::floor(x));
     WorldInt by = static_cast<WorldInt>(std::floor(y));
-    for (WorldInt ty = by - 2; ty <= by + 2; ++ty)
+    // The largest half extent is 1.15 tiles. With the player radius, 1.34 is
+    // still less than the minimum 1.5 distance to centers two cells away.
+    for (WorldInt ty = by - 1; ty <= by + 1; ++ty)
     {
-        for (WorldInt tx = bx - 2; tx <= bx + 2; ++tx)
+        for (WorldInt tx = bx - 1; tx <= bx + 1; ++tx)
         {
             const Tile* tile = Find(tx, ty);
             if (tile && tile->ground != Ground::Water && tile->prop == Prop::None)

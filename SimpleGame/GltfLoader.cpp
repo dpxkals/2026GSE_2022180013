@@ -411,9 +411,19 @@ namespace Models
                     for (auto& vertex : primitive.vertices)
                     {
                         float total = 0;
-                        for (float weight : vertex.weights)
+                        int influences = 0;
+                        for (size_t i = 0; i < vertex.weights.size(); ++i)
                         {
-                            total += weight;
+                            total += vertex.weights[i];
+                            if (vertex.weights[i] > 0)
+                            {
+                                ++influences;
+                                vertex.rigidJoint = vertex.joints[i];
+                            }
+                        }
+                        if (influences != 1)
+                        {
+                            vertex.rigidJoint = -1;
                         }
                         Require(std::isfinite(total) && total > 1e-8f,
                                 "Skinned vertex has no valid weights");
