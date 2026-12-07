@@ -16,6 +16,20 @@
 
 namespace
 {
+    constexpr std::size_t LocalTileIndex(WorldInt x, WorldInt y)
+    {
+        // For a power-of-two chunk, the low bits are the local coordinate even below zero.
+        static_assert(ChunkSize > 0 && (ChunkSize & (ChunkSize - 1)) == 0);
+        constexpr std::uint64_t mask = ChunkSize - 1;
+        const auto column = static_cast<std::uint64_t>(x) & mask;
+        const auto row = static_cast<std::uint64_t>(y) & mask;
+        return static_cast<std::size_t>(row * ChunkSize + column);
+    }
+
+    static_assert(LocalTileIndex(65, -16) == 1);
+    static_assert(LocalTileIndex(65, -17) == 241);
+    static_assert(LocalTileIndex(-1, -1) == ChunkSize * ChunkSize - 1);
+
     std::uint64_t Mix(std::uint64_t v)
     {
         v = (v ^ (v >> 30)) * 0xbf58476d1ce4e5b9ULL;
@@ -567,8 +581,7 @@ const Tile* World::Find(WorldInt x, WorldInt y) const
     {
         return nullptr;
     }
-    int lx = int(x - key.first * ChunkSize), ly = int(y - key.second * ChunkSize);
-    return &it->second.tiles[ly * ChunkSize + lx];
+    return &it->second.tiles[LocalTileIndex(x, y)];
 }
 
 double World::PropHalfExtent(Prop prop)
@@ -643,8 +656,7 @@ World::LightResult World::LightNearest(double x, double y)
             {
                 continue;
             }
-            auto& tile = it->second.tiles[int(ty - key.second * ChunkSize) * ChunkSize +
-                                          int(tx - key.first * ChunkSize)];
+            auto& tile = it->second.tiles[LocalTileIndex(tx, ty)];
             double dx = tx + 0.5 - x, dy = ty + 0.5 - y, distance = dx * dx + dy * dy;
             if (tile.prop == Prop::Beacon && distance < nearest)
             {
