@@ -124,6 +124,10 @@ void LevelOneView::DrawEnemy(SceneRenderer& renderer,
                         : Color{.39f, .44f, .42f, 1};
     Color bone{.67f, .65f, .50f, 1}, iron{.22f, .27f, .28f, 1}, rag{.27f, .19f, .20f, 1};
     float charge = float(std::clamp(enemy.windup / 1.25, 0.0, 1.0));
+    if (enemy.beaconWave)
+    {
+        renderer.Ellipse(p, 16 * zoom, 8 * zoom, {0.93f, 0.19f, 0.08f, 0.55f});
+    }
     if (targeted)
     {
         Ring(renderer, p, boss ? .65 : .38, zoom, {.96f, .66f, .21f, .8f});

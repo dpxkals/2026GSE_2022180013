@@ -1334,7 +1334,13 @@ namespace
         }
         if (key == 'e')
         {
-            message = world->LightNearest(playerX, playerY);
+            switch (world->LightNearest(playerX, playerY))
+            {
+                case World::LightResult::Lit: message = "BEACON LIT"; break;
+                case World::LightResult::AlreadyLit: message = "BEACON ALREADY LIT"; break;
+                case World::LightResult::OutOfRange: message = "NO BEACON NEARBY"; break;
+                case World::LightResult::SaveError: message = "BEACON SAVE FAILED"; break;
+            }
             messageUntil = elapsed + 5;
         }
         if (key == 'h')

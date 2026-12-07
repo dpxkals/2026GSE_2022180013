@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 
 using WorldInt = std::int64_t;
 using ChunkKey = std::pair<WorldInt, WorldInt>;
 constexpr int ChunkSize = 16;
+constexpr int ChapterBeaconGoal = 20;
 constexpr int ChunkGenerationVersion = 15;
 constexpr int BuildingAppearanceCount = 8;
 constexpr int BuildingRoofStride = BuildingAppearanceCount * 4;
@@ -61,7 +63,9 @@ class World
     void Stream(double x, double y, int radius);
     const Tile* Find(WorldInt x, WorldInt y) const;
     bool CanWalk(double x, double y) const;
-    std::string LightNearest(double x, double y);
+    enum class LightResult { Lit, AlreadyLit, OutOfRange, SaveError };
+    LightResult LightNearest(double x, double y);
+    const std::set<ChunkKey>& KnownLitBeacons() const { return knownLitBeacons_; }
 
     const std::map<ChunkKey, Chunk>& Chunks() const
     {
@@ -108,6 +112,7 @@ class World
     std::filesystem::path directory_;
     std::uint64_t seed_ = 0;
     std::map<ChunkKey, Chunk> chunks_;
+    std::set<ChunkKey> knownLitBeacons_;
     std::uint64_t streamRevision_ = 0;
     std::string error_;
     int pending_ = 0;

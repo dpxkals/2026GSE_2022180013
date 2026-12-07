@@ -193,6 +193,7 @@ void RpgPanel::Draw(
             r.Rect(20, 166, 304, 106, {.035f, .045f, .052f, .94f});
             r.KoreanText(32, 176, L"진행 의뢰  ·  Q", Gold, 16, 280);
             r.KoreanText(32, 202, level.QuestTitle(quest), Text, 14, 280);
+            r.KoreanText(32, 224, level.BeaconObjective(), Gold, 14, 280);
             r.KoreanText(32,
                          246,
                          std::to_wstring(level.QuestProgress(quest)) + L" / " +

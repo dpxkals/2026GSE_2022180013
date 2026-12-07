@@ -86,6 +86,7 @@ struct Enemy
     double hitFlash = 0.0;
     std::uint64_t lastHitNpc = 0;
     double playerDamage = 0;
+    bool beaconWave = false;
 };
 
 enum class DropKind

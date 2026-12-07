@@ -115,13 +115,14 @@ void LevelOne::Update(double dt, const World& world, const NpcSystem& npcs)
     }
     spawnTimer_ -= dt;
     UpdateRpg(dt, world);
+    UpdateBeaconWave(dt, world);
     if (!simulation_ && spawnTimer_ <= 0 && !InCamp(player_.position))
     {
-        if (enemies_.size() < 12)
+        if (enemies_.size() < 18)
         {
             Spawn(random_() % 3 == 0 ? EnemyKind::Hound : EnemyKind::Husk, world);
         }
-        spawnTimer_ = 2;
+        spawnTimer_ = 1.5;
     }
     if (InCamp(player_.position))
     {

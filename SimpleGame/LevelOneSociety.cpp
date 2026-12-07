@@ -22,7 +22,7 @@ bool LevelOne::DamageMonster(std::uint64_t id, double damage, std::uint64_t npc)
 
 bool LevelOne::SpawnWild(WorldPoint position, EnemyKind kind, const World& world)
 {
-    if (enemies_.size() >= 64 || InCamp(position) || !world.CanWalk(position.x, position.y))
+    if (enemies_.size() >= 96 || InCamp(position) || !world.CanWalk(position.x, position.y))
     {
         return false;
     }

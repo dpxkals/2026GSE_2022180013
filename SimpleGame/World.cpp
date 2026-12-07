@@ -532,6 +532,14 @@ void World::Stream(double x, double y, int radius)
         {
             return;
         }
+        for (int j = 0; j < int(chunk.tiles.size()) && knownLitBeacons_.size() < ChapterBeaconGoal; ++j)
+        {
+            if (chunk.tiles[j].prop == Prop::Beacon && chunk.tiles[j].lit)
+            {
+                knownLitBeacons_.emplace(missing[i].first * ChunkSize + j % ChunkSize,
+                                         missing[i].second * ChunkSize + j / ChunkSize);
+            }
+        }
         chunks_.emplace(missing[i], std::move(chunk));
         ++streamRevision_;
     }
@@ -614,15 +622,17 @@ bool World::ClearLine(double fromX, double fromY, double toX, double toY) const
     return true;
 }
 
-std::string World::LightNearest(double x, double y)
+World::LightResult World::LightNearest(double x, double y)
 {
     if (!error_.empty())
     {
-        return "SAVE UNAVAILABLE - SEE CONSOLE";
+        return LightResult::SaveError;
     }
     double nearest = 2.4 * 2.4;
     Tile* selected = nullptr;
     ChunkKey selectedChunk{};
+    ChunkKey position{};
+    bool alreadyLit = false;
     for (WorldInt ty = WorldInt(std::floor(y)) - 3; ty <= WorldInt(std::floor(y)) + 3; ++ty)
     {
         for (WorldInt tx = WorldInt(std::floor(x)) - 3; tx <= WorldInt(std::floor(x)) + 3; ++tx)
@@ -638,7 +648,13 @@ std::string World::LightNearest(double x, double y)
             double dx = tx + 0.5 - x, dy = ty + 0.5 - y, distance = dx * dx + dy * dy;
             if (tile.prop == Prop::Beacon && distance < nearest)
             {
+                if (tile.lit)
+                {
+                    alreadyLit = true;
+                    continue;
+                }
                 nearest = distance;
+                position = {tx, ty};
                 selected = &tile;
                 selectedChunk = key;
             }
@@ -646,17 +662,17 @@ std::string World::LightNearest(double x, double y)
     }
     if (!selected)
     {
-        return "NO BEACON NEARBY";
-    }
-    if (selected->lit)
-    {
-        return "THIS FLAME REMEMBERS YOU";
+        return alreadyLit ? LightResult::AlreadyLit : LightResult::OutOfRange;
     }
     selected->lit = true;
     if (!Save(selectedChunk, chunks_.at(selectedChunk)))
     {
         selected->lit = false;
-        return "SAVE FAILED - FLAME NOT CHANGED";
+        return LightResult::SaveError;
     }
-    return "A LITTLE HOPE REMAINS - SAVED";
+    if (knownLitBeacons_.size() < ChapterBeaconGoal)
+    {
+        knownLitBeacons_.insert(position);
+    }
+    return LightResult::Lit;
 }

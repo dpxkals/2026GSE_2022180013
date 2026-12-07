@@ -2,6 +2,7 @@
 #include "LevelOne.h"
 #include "VillageLayout.h"
 #include <Windows.h>
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -59,7 +60,7 @@ bool LevelOne::Save()
         temporary += L".tmp";
         std::ofstream out(temporary, std::ios::trunc);
         out << std::setprecision(17);
-        out << "GSE_LEVEL_ONE 4 " << seed_ << '\n';
+        out << "GSE_LEVEL_ONE 6 " << seed_ << '\n';
         out << player_.position.x << ' ' << player_.position.y << ' ' << player_.level << ' '
             << player_.experience << ' ' << player_.health << ' ' << player_.weaponRank << ' '
             << player_.kills << ' ' << player_.retreats << ' ' << player_.souls << ' '
@@ -70,7 +71,7 @@ bool LevelOne::Save()
         {
             out << enemy.id << ' ' << int(enemy.kind) << ' ' << enemy.position.x << ' '
                 << enemy.position.y << ' ' << enemy.health << ' ' << enemy.maxHealth << ' '
-                << enemy.playerDamage << '\n';
+                << enemy.playerDamage << ' ' << enemy.beaconWave << '\n';
         }
         out << drops_.size() << '\n';
         for (const ItemDrop& drop : drops_)
@@ -106,6 +107,11 @@ bool LevelOne::Save()
             << rpg_.hunts << ' ' << rpg_.finds << ' ' << rpg_.trades << ' ' << rpg_.bosses << ' '
             << rpg_.visited << ' ' << rpg_.bountyBaseline << ' ' << rpg_.bountyRound << ' '
             << rpg_.bossTimer << ' ' << rpg_.bossVillage << ' ' << rpg_.lastBossVillage << '\n';
+        out << beaconStage_ << ' ' << waveUnspawned_ << ' ' << chapterBeacons_.size() << '\n';
+        for (const auto& beacon : chapterBeacons_)
+        {
+            out << beacon.first << ' ' << beacon.second << '\n';
+        }
         out << random_ << '\n';
         out.flush();
         if (!out)
@@ -142,7 +148,7 @@ void LevelOne::Load()
         int version = 0;
         std::uint64_t seed = 0;
         if (!(in >> magic >> version >> seed) || magic != "GSE_LEVEL_ONE" ||
-            (version < 1 || version > 4) || seed != seed_)
+            (version < 1 || version > 6) || seed != seed_)
         {
             throw std::runtime_error("Invalid level header; original preserved");
         }
@@ -209,6 +215,11 @@ void LevelOne::Load()
                  enemy.playerDamage < 0 || enemy.playerDamage > 10000000))
             {
                 throw std::runtime_error("Invalid boss participation");
+            }
+            if (version >= 5 && (!(in >> enemy.beaconWave) ||
+                                 (enemy.beaconWave && enemy.kind == EnemyKind::Boss)))
+            {
+                throw std::runtime_error("Invalid wave enemy");
             }
             if (version < 3 && enemy.kind == EnemyKind::Boss)
             {
@@ -368,6 +379,38 @@ void LevelOne::Load()
         if (phase == int(LevelPhase::Cleared))
         {
             phase = int(LevelPhase::Farming);
+        }
+        if (version >= 5)
+        {
+            int lit = 0;
+            constexpr int previousBeaconGoal = 5;
+            const int goal = version == 5 ? previousBeaconGoal : ChapterBeaconGoal;
+            if (!(in >> beaconStage_ >> waveUnspawned_ >> lit) ||
+                beaconStage_ < 0 || beaconStage_ > 4 || lit < 0 || lit > goal ||
+                (beaconStage_ == 0 ? lit >= goal : (lit != goal && lit != previousBeaconGoal)))
+            {
+                throw std::runtime_error("Invalid beacon chapter");
+            }
+            const int waveSize = beaconStage_ == 4 ? 0 :
+                                 (version == 5 ? beaconStage_ * 6 : BeaconWaveSize(beaconStage_));
+            int alive = int(std::count_if(enemies.begin(), enemies.end(),
+                                          [](const Enemy& e) { return e.beaconWave; }));
+            if (waveUnspawned_ < 0 || waveUnspawned_ > waveSize || alive > waveSize - waveUnspawned_)
+            {
+                throw std::runtime_error("Invalid wave population");
+            }
+            if (version == 5 && beaconStage_ >= 1 && beaconStage_ <= 3)
+            {
+                waveUnspawned_ += BeaconWaveSize(beaconStage_) - waveSize;
+            }
+            for (int i = 0; i < lit; ++i)
+            {
+                ChunkKey beacon;
+                if (!(in >> beacon.first >> beacon.second) || !chapterBeacons_.insert(beacon).second)
+                {
+                    throw std::runtime_error("Invalid beacon coordinates");
+                }
+            }
         }
         std::mt19937 random;
         if (!(in >> random))

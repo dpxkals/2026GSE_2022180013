@@ -123,7 +123,7 @@ class WorldSimulation
 {
   public:
     WorldSimulation(const std::filesystem::path& directory, std::uint64_t seed);
-    void Update(double dt, const World& world, LevelOne& level, const NpcSystem& residents);
+    void Update(double dt, World& world, LevelOne& level, const NpcSystem& residents);
     void SynchronizeActors(SceneGraph& scene, const World& world);
     bool Save();
 
@@ -277,5 +277,6 @@ class WorldSimulation
     int playerGold_ = 30, playerGoods_ = 0, crime_ = 0;
     double time_ = 0, accumulator_ = 0, saveTimer_ = 0, ecologyTimer_ = 0, stockTimer_ = 0;
     double logTimer_ = 0;
+    double beaconTimer_ = 0;
     std::string error_;
 };

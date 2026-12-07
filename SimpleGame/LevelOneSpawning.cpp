@@ -5,6 +5,87 @@
 #include <cmath>
 #include <queue>
 
+std::wstring LevelOne::BeaconObjective() const
+{
+    if (beaconStage_ == 0)
+    {
+        return L"1장 · 등불 점화(E)  " + std::to_wstring(chapterBeacons_.size()) +
+               L" / " + std::to_wstring(ChapterBeaconGoal);
+    }
+    if (beaconStage_ == 4)
+    {
+        return L"1장 완료 · 자유 탐험";
+    }
+    int remaining = waveUnspawned_;
+    for (const auto& enemy : enemies_)
+    {
+        if (enemy.beaconWave && enemy.health > 0)
+        {
+            ++remaining;
+        }
+    }
+    return L"웨이브 " + std::to_wstring(beaconStage_) + L"/3 · 남은 적 " +
+           std::to_wstring(remaining) + (InCamp(player_.position) ? L" · 마을 밖으로" : L"");
+}
+
+void LevelOne::UpdateBeaconWave(double dt, const World& world)
+{
+    if (beaconStage_ == 4)
+    {
+        return;
+    }
+    if (beaconStage_ == 0)
+    {
+        for (const auto& beacon : world.KnownLitBeacons())
+        {
+            if (chapterBeacons_.insert(beacon).second)
+            {
+                urgentSave_ = true;
+            }
+            if (chapterBeacons_.size() == ChapterBeaconGoal)
+            {
+                break;
+            }
+        }
+        if (chapterBeacons_.size() < ChapterBeaconGoal)
+        {
+            return;
+        }
+    }
+    if (waveUnspawned_ == 0)
+    {
+        if (std::any_of(enemies_.begin(), enemies_.end(),
+                        [](const Enemy& enemy) { return enemy.beaconWave; }))
+        {
+            return;
+        }
+        ++beaconStage_;
+        urgentSave_ = true;
+        if (beaconStage_ == 4)
+        {
+            Announce(L"마지막 웨이브를 막았습니다. 1장 완료!");
+            return;
+        }
+        waveUnspawned_ = BeaconWaveSize(beaconStage_);
+        waveSpawnTimer_ = 1;
+        Announce(L"등불 방어전 · " + std::to_wstring(beaconStage_) + L"단계가 시작됩니다.");
+    }
+    waveSpawnTimer_ -= dt;
+    if (waveSpawnTimer_ <= 0 && !InCamp(player_.position))
+    {
+        waveSpawnTimer_ = 0.6;
+        for (int i = 0; i < 4 && waveUnspawned_ > 0; ++i)
+        {
+            if (!Spawn(waveUnspawned_ % 3 == 0 ? EnemyKind::Hound : EnemyKind::Husk, world))
+            {
+                break;
+            }
+            enemies_.back().beaconWave = true;
+            --waveUnspawned_;
+        }
+    }
+}
+
 void LevelOne::RebuildRoutes(const World& world, const NpcSystem& npcs)
 {
     Cell origin{WorldInt(std::floor(player_.position.x)), WorldInt(std::floor(player_.position.y))};

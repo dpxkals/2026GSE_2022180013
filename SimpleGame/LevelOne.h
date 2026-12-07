@@ -19,6 +19,8 @@ class LevelOne
 {
   public:
     static constexpr double BossInterval = 300;
+    static constexpr int BeaconWaveSize(int stage) { return stage * 20; }
+    std::wstring BeaconObjective() const;
     static constexpr double VillageBossHealth = 4500;
 
     LevelOne(const std::filesystem::path& directory, std::uint64_t seed);
@@ -148,6 +150,11 @@ class LevelOne
     void Load();
     void RebuildRoutes(const World& world, const NpcSystem& npcs);
     bool Spawn(EnemyKind kind, const World& world);
+    void UpdateBeaconWave(double dt, const World& world);
+    std::set<ChunkKey> chapterBeacons_;
+    int beaconStage_ = 0; // 0 gathering, 1–3 combat, 4 complete.
+    int waveUnspawned_ = 0;
+    double waveSpawnTimer_ = 0;
     void StepEnemy(std::uint64_t id, double dt);
     void StepProjectile(std::uint64_t id, double dt);
     void StepDrop(std::uint64_t id, double dt);

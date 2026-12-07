@@ -910,7 +910,7 @@ void WorldSimulation::Ecology(double dt, const World& world, LevelOne& level)
     {
         return;
     }
-    ecologyTimer_ = 3;
+    ecologyTimer_ = 2;
     for (int region = 0; region < VillageCount; ++region)
     {
         auto center = Villages()[region].center;
@@ -923,11 +923,13 @@ void WorldSimulation::Ecology(double dt, const World& world, LevelOne& level)
                 ++count;
             }
         }
-        if (count >= 7)
+        constexpr int huntingGroundTarget = 12;
+        if (count >= huntingGroundTarget)
         {
             continue;
         }
-        for (int attempt = 0; attempt < 12; ++attempt)
+        int remaining = (std::min)(2, huntingGroundTarget - count);
+        for (int attempt = 0; attempt < 12 && remaining > 0; ++attempt)
         {
             double angle = double(random_() % 360) * Pi / 180;
             double radius = VillageHuntingRadius(region);
@@ -936,14 +938,14 @@ void WorldSimulation::Ecology(double dt, const World& world, LevelOne& level)
             if (level.SpawnWild(
                     location, random_() % 3 ? EnemyKind::Husk : EnemyKind::Hound, world))
             {
-                break;
+                --remaining;
             }
         }
     }
 }
 
 void WorldSimulation::Update(double dt,
-                             const World& world,
+                             World& world,
                              LevelOne& level,
                              const NpcSystem& residents)
 {
@@ -959,6 +961,12 @@ void WorldSimulation::Update(double dt,
         saveTimer_ += 0.1;
         logTimer_ += 0.1;
         Ecology(0.1, world, level);
+        beaconTimer_ -= 0.1;
+        bool checkBeacons = beaconTimer_ <= 0;
+        if (checkBeacons)
+        {
+            beaconTimer_ = 1.0;
+        }
         UpdateSettlements(0.1);
         for (auto& npc : people_)
         {
@@ -995,6 +1003,11 @@ void WorldSimulation::Update(double dt,
             npc.lod = loaded ? (Distance(npc.position, level.Player().position) < 22 ? 0 : 1) : 2;
             if (loaded)
             {
+                if (checkBeacons && npc.action == NpcAction::Explore &&
+                    world.LightNearest(npc.position.x, npc.position.y) == World::LightResult::Lit)
+                {
+                    Record("beacon_lit", npc.id, 0, 1, Name(npc) + L"가 탐험 중 등불을 밝혔다.");
+                }
                 if (!world.CanWalk(npc.position.x, npc.position.y))
                 {
                     auto center = Villages()[npc.home].center;
