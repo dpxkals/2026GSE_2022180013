@@ -87,9 +87,7 @@ bool LevelOne::BuyItem(int id, std::uint64_t merchant)
     ++rpg_.inventory[id];
     rpg_.trades = (std::min)(1000000000, rpg_.trades + 1);
     Announce(std::wstring(ItemCatalog()[id].name) + L" 구매");
-    urgentSave_ = true;
-    bool saved = Save();
-    return simulation_->Save() && saved;
+    return SaveWithSociety();
 }
 
 bool LevelOne::SellItem(int id, std::uint64_t merchant)
@@ -112,9 +110,7 @@ bool LevelOne::SellItem(int id, std::uint64_t merchant)
     --rpg_.inventory[id];
     rpg_.trades = (std::min)(1000000000, rpg_.trades + 1);
     Announce(std::wstring(ItemCatalog()[id].name) + L" 판매");
-    urgentSave_ = true;
-    bool saved = Save();
-    return simulation_->Save() && saved;
+    return SaveWithSociety();
 }
 
 int LevelOne::QuestTarget(int index) const
@@ -208,9 +204,7 @@ bool LevelOne::ClaimQuest(int index)
     Announce(L"의뢰 완료! " + QuestReward(index));
     std::cout << "[Quest] claimed=" << index << " gold=" << gold[index] << " xp=" << xp[index]
               << '\n';
-    urgentSave_ = true;
-    bool saved = Save();
-    return simulation_->Save() && saved;
+    return SaveWithSociety();
 }
 
 void LevelOne::FinishBoss()

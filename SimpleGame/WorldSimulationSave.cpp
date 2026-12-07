@@ -37,6 +37,11 @@ namespace
 
 bool WorldSimulation::Save()
 {
+    return SaveTo(path_);
+}
+
+bool WorldSimulation::SaveTo(const std::filesystem::path& destination)
+{
     if (!error_.empty())
     {
         return false;
@@ -51,7 +56,7 @@ bool WorldSimulation::Save()
         {
             states_.flush();
         }
-        auto temp = path_;
+        auto temp = destination;
         temp += L".tmp";
         std::ofstream out(temp);
         out << std::setprecision(17) << "GSE_SOCIETY 4 " << seed_ << '\n';
@@ -115,7 +120,7 @@ bool WorldSimulation::Save()
         out.flush();
         out.close();
         if (!out || !MoveFileExW(temp.c_str(),
-                                 path_.c_str(),
+                                 destination.c_str(),
                                  MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         {
             throw std::runtime_error("Cannot commit society save");

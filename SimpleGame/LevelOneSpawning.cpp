@@ -52,6 +52,39 @@ void LevelOne::UpdateBeaconWave(double dt, const World& world)
             return;
         }
     }
+    waveSpawnTimer_ -= dt;
+    if (waveSpawnTimer_ > 0)
+    {
+        return;
+    }
+    waveSpawnTimer_ = 0.6;
+    int arrivals = 0;
+    const bool inCamp = InCamp(player_.position);
+    for (auto& enemy : enemies_)
+    {
+        if (!enemy.beaconWave || enemy.health <= 0 || inCamp)
+        {
+            continue;
+        }
+        Cell cell{WorldInt(std::floor(enemy.position.x)), WorldInt(std::floor(enemy.position.y))};
+        if (routes_.find(cell) != routes_.end() &&
+            Gameplay::Distance(enemy.position, player_.position) <= 20)
+        {
+            continue;
+        }
+        WorldPoint position;
+        if (!FindSpawnPosition(world, position))
+        {
+            break;
+        }
+        enemy.position = enemy.attackPoint = position;
+        enemy.windup = 0;
+        enemy.attackTimer = 1;
+        if (++arrivals == 4)
+        {
+            break;
+        }
+    }
     if (waveUnspawned_ == 0)
     {
         if (std::any_of(enemies_.begin(), enemies_.end(),
@@ -69,12 +102,11 @@ void LevelOne::UpdateBeaconWave(double dt, const World& world)
         waveUnspawned_ = BeaconWaveSize(beaconStage_);
         waveSpawnTimer_ = 1;
         Announce(L"등불 방어전 · " + std::to_wstring(beaconStage_) + L"단계가 시작됩니다.");
+        return;
     }
-    waveSpawnTimer_ -= dt;
-    if (waveSpawnTimer_ <= 0 && !InCamp(player_.position))
+    if (!inCamp)
     {
-        waveSpawnTimer_ = 0.6;
-        for (int i = 0; i < 4 && waveUnspawned_ > 0; ++i)
+        for (int i = arrivals; i < 4 && waveUnspawned_ > 0; ++i)
         {
             if (!Spawn(waveUnspawned_ % 3 == 0 ? EnemyKind::Hound : EnemyKind::Husk, world))
             {
@@ -150,7 +182,7 @@ void LevelOne::RebuildRoutes(const World& world, const NpcSystem& npcs)
     }
 }
 
-bool LevelOne::Spawn(EnemyKind kind, const World& world)
+bool LevelOne::FindSpawnPosition(const World& world, WorldPoint& position)
 {
     std::vector<WorldPoint> candidates;
     for (const auto& route : routes_)
@@ -180,10 +212,19 @@ bool LevelOne::Spawn(EnemyKind kind, const World& world)
         return false;
     }
 
+    position = candidates[random_() % candidates.size()];
+    return true;
+}
+
+bool LevelOne::Spawn(EnemyKind kind, const World& world)
+{
     Enemy enemy;
+    if (!FindSpawnPosition(world, enemy.position))
+    {
+        return false;
+    }
     enemy.id = nextId_++;
     enemy.kind = kind;
-    enemy.position = candidates[random_() % candidates.size()];
     enemy.maxHealth =
         kind == EnemyKind::Boss ? VillageBossHealth : (kind == EnemyKind::Hound ? 24.0 : 34.0);
     enemy.health = enemy.maxHealth;

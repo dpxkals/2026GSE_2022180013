@@ -234,6 +234,8 @@ class WorldSimulation
     static const wchar_t* GoalName(NpcGoal goal);
 
   private:
+    friend class LevelOne;
+    bool SaveTo(const std::filesystem::path& destination);
     Citizen Create(int home, int house = -1);
     void Learn(Citizen& npc, NpcAction action, double reward);
     bool CivilAction(Citizen& npc, double dt, const World& world);

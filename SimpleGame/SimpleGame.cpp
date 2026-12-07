@@ -916,10 +916,11 @@ namespace
 
     void SynchronizeTerrain(SceneGraph& scene)
     {
+        const bool newRoot = scene.Find("world") == nullptr;
         Actor& root = scene.Ensure("world", "group");
         static Actor::Id lastRoot = 0;
         static std::uint64_t lastRevision = 0;
-        if (lastRoot == root.GetId() && lastRevision == world->StreamRevision())
+        if (!newRoot && lastRoot == root.GetId() && lastRevision == world->StreamRevision())
         {
             return;
         }
@@ -1882,6 +1883,18 @@ int main(int argc, char** argv)
     auto savePath = std::filesystem::path(executable).parent_path() / L"SaveData" /
                     (naturalWorld ? L"Level01_natural_v2" : L"Level01_v1");
     gameplaySaveDirectory = savePath;
+    try
+    {
+        LevelOne::RecoverPairedSave(savePath);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "[SaveRecovery] " << e.what() << '\n';
+        MessageBoxW(nullptr, L"저장 복구에 실패했습니다. 콘솔을 확인하세요.",
+                    L"레벨 1", MB_OK | MB_ICONERROR);
+        renderer.Shutdown();
+        return 1;
+    }
     world = std::make_unique<World>(savePath);
     if (!world->Error().empty())
     {

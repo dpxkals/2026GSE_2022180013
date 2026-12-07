@@ -28,6 +28,7 @@ class LevelOne
     bool Move(double dx, double dy, const World& world, const NpcSystem& npcs);
     void ReturnToCamp();
     bool Save();
+    static void RecoverPairedSave(const std::filesystem::path& directory);
     static bool InCamp(WorldPoint position);
     SceneGraph& Scene();
 
@@ -139,6 +140,8 @@ class LevelOne
     void FinishBoss();
 
   private:
+    bool SaveTo(const std::filesystem::path& destination);
+    bool SaveWithSociety();
     using Cell = std::pair<WorldInt, WorldInt>;
 
     struct RouteCell
@@ -150,6 +153,7 @@ class LevelOne
     void Load();
     void RebuildRoutes(const World& world, const NpcSystem& npcs);
     bool Spawn(EnemyKind kind, const World& world);
+    bool FindSpawnPosition(const World& world, WorldPoint& position);
     void UpdateBeaconWave(double dt, const World& world);
     std::set<ChunkKey> chapterBeacons_;
     int beaconStage_ = 0; // 0 gathering, 1–3 combat, 4 complete.

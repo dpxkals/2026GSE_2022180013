@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "LevelOne.h"
+#include "WorldSimulation.h"
 #include "VillageLayout.h"
 #include <Windows.h>
 #include <algorithm>
@@ -50,13 +51,70 @@ namespace
 
 bool LevelOne::Save()
 {
+    return SaveTo(savePath_);
+}
+
+void LevelOne::RecoverPairedSave(const std::filesystem::path& directory)
+{
+    const auto pending = directory / L"transaction.pending";
+    if (!std::filesystem::exists(pending))
+    {
+        return;
+    }
+    // A missing source means its atomic replacement already succeeded before interruption.
+    for (const auto* name : {L"level_one.dat", L"world_simulation.dat"})
+    {
+        const auto staged = pending / name;
+        if (std::filesystem::exists(staged) &&
+            !MoveFileExW(staged.c_str(), (directory / name).c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+            throw std::runtime_error("Cannot finish paired gameplay save");
+        }
+    }
+    std::filesystem::remove(pending);
+}
+
+bool LevelOne::SaveWithSociety()
+{
+    try
+    {
+        const auto directory = savePath_.parent_path();
+        const auto staging = directory / L"transaction.staging";
+        const auto pending = directory / L"transaction.pending";
+        std::filesystem::create_directories(staging);
+        if (!SaveTo(staging / savePath_.filename()) ||
+            !simulation_->SaveTo(staging / simulation_->path_.filename()))
+        {
+            throw std::runtime_error("Cannot stage paired gameplay save: " +
+                                     error_ + " " + simulation_->Error());
+        }
+        // Publish only after both complete snapshots exist. Startup replays a published pair.
+        if (!MoveFileExW(staging.c_str(), pending.c_str(), MOVEFILE_WRITE_THROUGH))
+        {
+            throw std::runtime_error("Cannot publish paired gameplay save");
+        }
+        RecoverPairedSave(directory);
+        urgentSave_ = false;
+        return true;
+    }
+    catch (const std::exception& e)
+    {
+        // Prevent independent autosaves or shutdown saves from writing half of the transaction.
+        error_ = simulation_->error_ = e.what();
+        return false;
+    }
+}
+
+bool LevelOne::SaveTo(const std::filesystem::path& destination)
+{
     if (!error_.empty())
     {
         return false;
     }
     try
     {
-        auto temporary = savePath_;
+        auto temporary = destination;
         temporary += L".tmp";
         std::ofstream out(temporary, std::ios::trunc);
         out << std::setprecision(17);
@@ -120,7 +178,7 @@ bool LevelOne::Save()
         }
         out.close();
         if (!out || !MoveFileExW(temporary.c_str(),
-                                 savePath_.c_str(),
+                                 destination.c_str(),
                                  MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         {
             throw std::runtime_error("Cannot commit level checkpoint");
